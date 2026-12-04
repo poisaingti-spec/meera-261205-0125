@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
+import androidx.compose.foundation.background
 
 private const val NO_BODY_NOTE = "(The 3D body isn't in this build yet, so nothing moved on screen.)"
 
