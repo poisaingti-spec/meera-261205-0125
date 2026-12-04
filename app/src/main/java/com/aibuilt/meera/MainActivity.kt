@@ -76,6 +76,8 @@ import com.aibuilt.meera.model.Figure
 import com.aibuilt.meera.model.Look
 import com.aibuilt.meera.model.Message
 import com.aibuilt.meera.services.AppContainer
+import com.aibuilt.meera.services.WebBridge
+import com.aibuilt.meera.services.webBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -222,6 +224,9 @@ class ChatViewModel(internal val container: AppContainer) : ViewModel() {
     fun detachWeb(web: WebView) {
         bridge.detach(web)
     }
+
+    /** The handle the 3D page calls back through, so the stage can install it on the WebView. */
+    fun webBridge(): WebBridge = bridge
 
     fun loadModel() {
         if (!_ui.value.pageReady) return
