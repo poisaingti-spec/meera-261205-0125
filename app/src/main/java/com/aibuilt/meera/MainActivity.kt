@@ -160,7 +160,7 @@ data class ChatUi(
     val settings: AppSettings = AppSettings()
 )
 
-class ChatViewModel(private val container: AppContainer) : ViewModel() {
+class ChatViewModel(internal val container: AppContainer) : ViewModel() {
 
     private val _ui = MutableStateFlow(ChatUi())
     val ui: StateFlow<ChatUi> = _ui.asStateFlow()
