@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Meera</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #0b0910; overflow: hidden; }
+  canvas { display: block; touch-action: none; }
+  #hint {
+    position: fixed; left: 0; right: 0; bottom: 6px; text-align: center;
+    color: #b6a4c4; font: 11px system-ui, sans-serif; opacity: .7; pointer-events: none;
+  }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./three.module.js", "three/addons/": "./jsm/" } }
+</script>
+</head>
+<body>
+<div id="hint">drag to turn · pinch to zoom</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

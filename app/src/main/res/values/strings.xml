@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meera</string>
+    <string name="accessibility_label">Meera phone control</string>
+    <string name="accessibility_description">Lets Meera press back, home, type and tap for you.</string>
+</resources>
