@@ -16,4 +16,5 @@ class AppContainer(context: Context) {
     val voice = Voice(appContext)
     val ears = Ears(appContext)
     val phone = PhoneActions(appContext)
+    val bridge = WebBridge()
 }

@@ -30,9 +30,9 @@ data class Figure(
 
 @Serializable
 data class Outfit(
-    val name: String,
-    val top: String,
-    val bottom: String
+    val name: String = "",
+    val top: String = "#b9c8f0",
+    val bottom: String = "#3d4a6b"
 )
 
 sealed class Command {
@@ -40,6 +40,9 @@ sealed class Command {
     data object Dress : Command()
     data class Motion(val name: String) : Command()
     data class Control(val what: String, val arg: String?) : Command()
+    data class NewLook(val look: Look) : Command()
+    data class NewFigure(val figure: Figure) : Command()
+    data class Model(val file: String) : Command()
 }
 
 sealed class Action {
@@ -48,6 +51,7 @@ sealed class Action {
     data class Motion(val name: String) : Action()
     data class LookChanged(val look: Look) : Action()
     data class FigureChanged(val figure: Figure) : Action()
+    data class OutfitChanged(val outfit: Outfit) : Action()
     data class Speak(val text: String) : Action()
 }
 

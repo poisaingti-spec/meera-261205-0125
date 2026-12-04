@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="meera_say_something">Say something…</string>
+    <string name="meera_talk">Talk to Meera</string>
+    <string name="meera_stop_listening">Stop listening</string>
+    <string name="meera_moves">Moves</string>
+    <string name="meera_look">Look</string>
+    <string name="meera_figure">Figure</string>
+    <string name="meera_outfit_photo">Outfit from a photo</string>
+    <string name="meera_hint">drag to turn · pinch to zoom</string>
+</resources>

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../jsm/libs/meshopt_decoder.module.js';
 import { MOTIONS } from './motions.js';
 
 export const SLOTS = ['shirt', 'bra', 'skirt', 'pants', 'panties'];
@@ -45,6 +46,8 @@ export class Body {
     this.hasSeparateClothes = false;
     this.model = null;
     this.ready = false;
+    this.mouthMesh = null;
+    this.mouthIndex = -1;
 
     this.t = 0;
     this.blink = 0;
@@ -126,7 +129,7 @@ export class Body {
     const H = this.baseScale;
     let geom;
     let bone;
-    let offset = new THREE.Vector3();
+    const offset = new THREE.Vector3();
     let color = this.look.top;
 
     switch (slot) {
@@ -183,7 +186,7 @@ export class Body {
       mesh.userData.twin = second;
     }
 
-    return { mesh, target: 0, speed: 0.9, built: true };
+    return { mesh, index: 0, target: 0, speed: 0.9, built: true };
   }
 
   buildEyes() {
@@ -195,8 +198,8 @@ export class Body {
     const iris = new THREE.MeshStandardMaterial({ color: new THREE.Color(this.look.eye), roughness: 0.25 });
     this.details.eyes = [];
     for (const side of [-1, 1]) {
-      const white_ = new THREE.Mesh(eyeGeo, white);
-      this.attachTo(head, white_, new THREE.Vector3(side * 0.032 * H, -0.012 * H, 0.062 * H));
+      const whiteMesh = new THREE.Mesh(eyeGeo, white);
+      this.attachTo(head, whiteMesh, new THREE.Vector3(side * 0.032 * H, -0.012 * H, 0.062 * H));
       const irisMesh = new THREE.Mesh(new THREE.SphereGeometry(0.011 * H, 12, 10), iris);
       this.attachTo(head, irisMesh, new THREE.Vector3(side * 0.032 * H, -0.012 * H, 0.074 * H));
       const lid = new THREE.Mesh(
@@ -204,7 +207,7 @@ export class Body {
         new THREE.MeshStandardMaterial({ color: new THREE.Color(this.look.skin), roughness: 0.7 })
       );
       this.attachTo(head, lid, new THREE.Vector3(side * 0.032 * H, -0.008 * H, 0.061 * H));
-      this.details.eyes.push({ white: white_, iris: irisMesh, lid });
+      this.details.eyes.push({ white: whiteMesh, iris: irisMesh, lid });
     }
   }
 
@@ -227,12 +230,18 @@ export class Body {
     }
     const spine = this.bones.spine || this.bones.hips;
     if (spine) {
-      const navel = new THREE.Mesh(new THREE.CircleGeometry(0.008 * H, 12), new THREE.MeshStandardMaterial({ color: 0xb98a80, roughness: 0.8 }));
+      const navel = new THREE.Mesh(
+        new THREE.CircleGeometry(0.008 * H, 12),
+        new THREE.MeshStandardMaterial({ color: 0xb98a80, roughness: 0.8 })
+      );
       this.attachTo(spine, navel, new THREE.Vector3(0, -0.06 * H, 0.068 * H));
       this.details.navel = navel;
     }
     if (this.bones.hips) {
-      const groin = new THREE.Mesh(new THREE.SphereGeometry(0.03 * H, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe8b6ae, roughness: 0.75 }));
+      const groin = new THREE.Mesh(
+        new THREE.SphereGeometry(0.03 * H, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0xe8b6ae, roughness: 0.75 })
+      );
       groin.scale.set(1, 0.55, 0.75);
       this.attachTo(this.bones.hips, groin, new THREE.Vector3(0, -0.055 * H, 0.045 * H));
       this.details.groin = groin;
@@ -240,8 +249,17 @@ export class Body {
   }
 
   async load(url) {
+    if (this.model) {
+      this.root.remove(this.model);
+      this.model = null;
+    }
+    this.garments = {};
+    this.details = {};
+    this.ready = false;
+
     const gltf = await new Promise((resolve, reject) => {
       const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
       loader.load(url, resolve, undefined, reject);
     });
     const model = gltf.scene;
@@ -253,12 +271,17 @@ export class Body {
     model.scale.setScalar(this.baseScale / rawH);
     model.updateMatrixWorld(true);
 
+    const sized = new THREE.Box3().setFromObject(model);
+    model.position.y -= sized.min.y;
+    model.position.x -= (sized.max.x + sized.min.x) / 2;
+    model.updateMatrixWorld(true);
+
     this.boneList = [];
     model.traverse((o) => {
       if (o.isBone) this.boneList.push(o);
       if (o.isMesh) {
         o.frustumCulled = false;
-        if (o.morphTargetDictionary && o.morphTargetInfluences === undefined) o.updateMorphTargets();
+        if (o.morphTargetDictionary && !o.morphTargetInfluences) o.updateMorphTargets();
       }
     });
 
@@ -270,8 +293,13 @@ export class Body {
     for (const key of Object.keys(HINTS)) this.bones[key] = this.findBone(HINTS[key]);
 
     this.mouthMesh = null;
+    this.mouthIndex = -1;
     model.traverse((o) => {
-      if (o.isMesh && o.morphTargetDictionary && typeof o.morphTargetDictionary.blink === 'number') this.mouthMesh = o;
+      if (!o.isMesh || !o.morphTargetDictionary) return;
+      if (this.mouthIndex < 0 && typeof o.morphTargetDictionary.mouthOpen === 'number') {
+        this.mouthMesh = o;
+        this.mouthIndex = o.morphTargetDictionary.mouthOpen;
+      }
     });
 
     this.hasSeparateClothes = false;
@@ -283,7 +311,12 @@ export class Body {
           found.material.transparent = true;
           found.material.side = THREE.DoubleSide;
         }
-        this.garments[slot] = { mesh: found, target: 0, speed: 0.9 };
+        this.garments[slot] = {
+          mesh: found,
+          index: found.morphTargetDictionary.hide,
+          target: 0,
+          speed: 0.9
+        };
         this.hasSeparateClothes = true;
       } else {
         const built = this.buildGarment(slot);
@@ -369,12 +402,15 @@ export class Body {
       }
     }
     if (key === 'skin') {
-      this.model && this.model.traverse((o) => {
-        if (!o.isMesh) return;
-        const n = norm(o.name);
-        if (n.includes('eye')) return;
-        o.material && o.material.color && o.material.color.copy(c);
-      });
+      if (this.model) {
+        this.model.traverse((o) => {
+          if (!o.isMesh) return;
+          const n = norm(o.name);
+          if (n.includes('eye') || n.includes('shirt') || n.includes('bra') ||
+              n.includes('skirt') || n.includes('pant') || n.includes('shoes')) return;
+          if (o.material && o.material.color) o.material.color.copy(c);
+        });
+      }
       if (this.details.skinMat) this.details.skinMat.color.copy(c);
       if (this.details.eyes) for (const e of this.details.eyes) e.lid.material.color.copy(c);
     }
@@ -385,14 +421,19 @@ export class Body {
 
   applyFigure(f) {
     this.figure = { ...this.figure, ...f };
-    const H = this.baseScale;
-    if (this.model) this.model.scale.setScalar((this.baseScale / H) * (0.94 + this.figure.height * 0.12));
-    if (this.bones.lThigh) this.bones.lThigh.scale.y = 0.94 + this.figure.legs * 0.12;
-    if (this.bones.rThigh) this.bones.rThigh.scale.y = 0.94 + this.figure.legs * 0.12;
-    if (this.bones.spine) this.bones.spine.scale.set(0.94 + this.figure.weight * 0.12, 1, 0.94 + this.figure.weight * 0.2);
-    if (this.bones.hips) this.bones.hips.scale.set(0.94 + this.figure.curves * 0.14, 1, 0.94 + this.figure.curves * 0.14);
-    if (this.bones.lShoulder) this.bones.lShoulder.scale.setScalar(0.94 + this.figure.shoulders * 0.12);
-    if (this.bones.rShoulder) this.bones.rShoulder.scale.setScalar(0.94 + this.figure.shoulders * 0.12);
+    if (this.model) this.model.scale.setScalar((this.baseScale / 1.64) * (0.94 + this.figure.height * 0.12));
+    const legs = 0.94 + this.figure.legs * 0.12;
+    if (this.bones.lThigh) this.bones.lThigh.scale.y = legs;
+    if (this.bones.rThigh) this.bones.rThigh.scale.y = legs;
+    if (this.bones.spine) {
+      this.bones.spine.scale.set(0.94 + this.figure.weight * 0.12, 1, 0.94 + this.figure.weight * 0.2);
+    }
+    if (this.bones.hips) {
+      this.bones.hips.scale.set(0.94 + this.figure.curves * 0.14, 1, 0.94 + this.figure.curves * 0.14);
+    }
+    const sh = 0.94 + this.figure.shoulders * 0.12;
+    if (this.bones.lShoulder) this.bones.lShoulder.scale.setScalar(sh);
+    if (this.bones.rShoulder) this.bones.rShoulder.scale.setScalar(sh);
     if (this.details.nipples) {
       const s = 0.9 + this.figure.bust * 0.35;
       for (const n of this.details.nipples) n.scale.setScalar(s);
@@ -416,7 +457,8 @@ export class Body {
     this.blink = Math.max(0, this.blink - dt * 5.5);
     const blinkAmount = this.blink > 0 ? Math.sin(Math.min(this.blink, 1) * Math.PI) : 0;
     if (this.mouthMesh && this.mouthMesh.morphTargetDictionary) {
-      this.mouthMesh.morphTargetInfluences[this.mouthMesh.morphTargetDictionary.blink] = blinkAmount;
+      const i = this.mouthMesh.morphTargetDictionary.blink;
+      if (typeof i === 'number') this.mouthMesh.morphTargetInfluences[i] = blinkAmount;
     }
     if (this.details.eyes) {
       for (const e of this.details.eyes) {
@@ -434,21 +476,27 @@ export class Body {
     } else if (!this.speaking) {
       this.mouthOpen = Math.max(0, this.mouthOpen - dt * 4);
     }
+    if (this.mouthMesh && this.mouthIndex >= 0) {
+      this.mouthMesh.morphTargetInfluences[this.mouthIndex] = this.mouthOpen;
+    }
 
     // garments
     for (const slot of SLOTS) {
       const g = this.garments[slot];
       if (!g) continue;
-      const cur = g.mesh.morphTargetInfluences ? g.mesh.morphTargetInfluences[0] : 0;
+      const arr = g.mesh.morphTargetInfluences;
+      const idx = g.index || 0;
+      const cur = arr ? arr[idx] || 0 : 0;
       const next = cur + (g.target - cur) * Math.min(1, dt * (g.speed || 1) * 3.2);
-      if (g.mesh.morphTargetInfluences) g.mesh.morphTargetInfluences[0] = next;
+      if (arr) arr[idx] = next;
       const op = 1 - next;
       g.mesh.material.opacity = op;
       g.mesh.visible = op > 0.02;
       if (g.mesh.userData.twin) {
         g.mesh.userData.twin.material.opacity = op;
         g.mesh.userData.twin.visible = op > 0.02;
-        if (g.mesh.userData.twin.morphTargetInfluences) g.mesh.userData.twin.morphTargetInfluences[0] = next;
+        const twinArr = g.mesh.userData.twin.morphTargetInfluences;
+        if (twinArr) twinArr[idx] = next;
       }
     }
 

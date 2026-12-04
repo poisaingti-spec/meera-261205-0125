@@ -32,6 +32,8 @@ class MeeraAccessibilityService : AccessibilityService() {
     fun pressBack(): Boolean = global(GLOBAL_ACTION_BACK)
     fun pressHome(): Boolean = global(GLOBAL_ACTION_HOME)
     fun pressRecents(): Boolean = global(GLOBAL_ACTION_RECENTS)
+    fun lock(): Boolean = global(GLOBAL_ACTION_LOCK_SCREEN)
+    fun screenshot(): Boolean = global(GLOBAL_ACTION_TAKE_SCREENSHOT)
 
     fun tap(x: Float, y: Float): Boolean {
         val path = Path().apply { moveTo(x, y) }

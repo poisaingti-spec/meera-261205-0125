@@ -41,7 +41,6 @@ scene.add(soft);
 const body = new Body(scene);
 const undress = new Undress(body, ui);
 
-// touch
 let dragging = false;
 let lastX = 0;
 let pinchStart = 0;
@@ -58,13 +57,19 @@ canvas.addEventListener('pointerup', () => { dragging = false; });
 canvas.addEventListener('pointercancel', () => { dragging = false; });
 canvas.addEventListener('touchstart', (e) => {
   if (e.touches.length === 2) {
-    pinchStart = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    pinchStart = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
     pinchDistance = distance;
   }
 }, { passive: true });
 canvas.addEventListener('touchmove', (e) => {
   if (e.touches.length === 2 && pinchStart > 0) {
-    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const d = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
     distance = Math.min(3.6, Math.max(1.15, pinchDistance * (pinchStart / Math.max(d, 1))));
     placeCamera();
   }
@@ -89,7 +94,18 @@ function loop() {
 window.meera = {
   async load(file) {
     try {
-      await body.load('./models/' + file);
+      await body.load('./models/' + file + '.glb');
+      loaded = true;
+      const b = bridge();
+      if (b) b.ready();
+    } catch (err) {
+      const b = bridge();
+      if (b) b.failed(String(err && err.message ? err.message : err));
+    }
+  },
+  async loadOwn(url) {
+    try {
+      await body.load(url);
       loaded = true;
       const b = bridge();
       if (b) b.ready();
